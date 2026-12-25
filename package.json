@@ -1,13 +1,13 @@
 {
-  "name": "kota-gostergesi",
-  "displayName": "Kota Göstergesi",
-  "description": "Codex, Claude Code and Antigravity quotas side by side, drawn as IV bags. Codex, Claude Code ve Antigravity kotaları tek yerde.",
-  "version": "0.2.1",
+  "name": "quota-drip",
+  "displayName": "Quota Drip",
+  "description": "Your Codex, Claude Code and Antigravity quotas as IV bags in the status bar. Shows only the tools you have.",
+  "version": "0.3.0",
   "publisher": "okagan55",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/okagan55/kota-gostergesi.git"
+    "url": "https://github.com/okagan55/quota-drip.git"
   },
   "icon": "media/icon.png",
   "engines": {
@@ -21,6 +21,8 @@
     "claude",
     "antigravity",
     "quota",
+    "usage",
+    "limit",
     "kota"
   ],
   "main": "./extension.js",
@@ -38,17 +40,17 @@
     "viewsContainers": {
       "activitybar": [
         {
-          "id": "kota",
-          "title": "Kota",
+          "id": "quotaDrip",
+          "title": "Quota Drip",
           "icon": "media/bag.svg"
         }
       ]
     },
     "views": {
-      "kota": [
+      "quotaDrip": [
         {
-          "id": "kota.panel",
-          "name": "Kota",
+          "id": "quotaDrip.panel",
+          "name": "Quota Drip",
           "type": "webview",
           "icon": "media/bag.svg"
         }
@@ -56,30 +58,30 @@
     },
     "commands": [
       {
-        "command": "kota.refresh",
-        "title": "Kota: Yenile / Refresh",
+        "command": "quotaDrip.refresh",
+        "title": "Quota Drip: Refresh",
         "icon": "$(refresh)"
       }
     ],
     "menus": {
       "view/title": [
         {
-          "command": "kota.refresh",
-          "when": "view == kota.panel",
+          "command": "quotaDrip.refresh",
+          "when": "view == quotaDrip.panel",
           "group": "navigation"
         }
       ]
     },
     "configuration": {
-      "title": "Kota Göstergesi",
+      "title": "Quota Drip",
       "properties": {
-        "kota.refreshMinutes": {
+        "quotaDrip.refreshMinutes": {
           "type": "number",
           "default": 10,
           "minimum": 2,
-          "description": "Yenileme aralığı (dakika) / Refresh interval in minutes"
+          "description": "Refresh interval in minutes / Yenileme aralığı (dakika)"
         },
-        "kota.language": {
+        "quotaDrip.language": {
           "type": "string",
           "enum": [
             "auto",
@@ -87,62 +89,76 @@
             "en"
           ],
           "default": "auto",
-          "description": "Dil / Language"
+          "description": "Language / Dil"
         },
-        "kota.claudePath": {
+        "quotaDrip.hide": {
+          "type": "array",
+          "default": [],
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "codex",
+              "claude",
+              "agy"
+            ]
+          },
+          "description": "Tools to hide and not query. Tools that are not installed are hidden anyway / Gizlenecek ve sorgulanmayacak araçlar"
+        },
+        "quotaDrip.claudePath": {
           "type": "string",
           "default": "",
           "scope": "machine",
-          "description": "claude yolu, boşsa otomatik bulunur / Path to claude, empty to auto-detect"
+          "description": "Path to claude, empty to auto-detect / claude yolu"
         },
-        "kota.agyPath": {
+        "quotaDrip.agyPath": {
           "type": "string",
           "default": "",
           "scope": "machine",
-          "description": "agy yolu, boşsa otomatik bulunur / Path to agy, empty to auto-detect"
+          "description": "Path to agy, empty to auto-detect / agy yolu"
         }
       }
     },
     "icons": {
-      "kota-bag0": {
+      "quotadrip-bag0": {
         "description": "IV bag, 0% full",
         "default": {
-          "fontPath": "./media/kota.woff",
+          "fontPath": "./media/bags.woff",
           "fontCharacter": "\\E001"
         }
       },
-      "kota-bag1": {
+      "quotadrip-bag1": {
         "description": "IV bag, 20% full",
         "default": {
-          "fontPath": "./media/kota.woff",
+          "fontPath": "./media/bags.woff",
           "fontCharacter": "\\E002"
         }
       },
-      "kota-bag2": {
+      "quotadrip-bag2": {
         "description": "IV bag, 40% full",
         "default": {
-          "fontPath": "./media/kota.woff",
+          "fontPath": "./media/bags.woff",
           "fontCharacter": "\\E003"
         }
       },
-      "kota-bag3": {
+      "quotadrip-bag3": {
         "description": "IV bag, 60% full",
         "default": {
-          "fontPath": "./media/kota.woff",
+          "fontPath": "./media/bags.woff",
           "fontCharacter": "\\E004"
         }
       },
-      "kota-bag4": {
+      "quotadrip-bag4": {
         "description": "IV bag, 80% full",
         "default": {
-          "fontPath": "./media/kota.woff",
+          "fontPath": "./media/bags.woff",
           "fontCharacter": "\\E005"
         }
       },
-      "kota-bag5": {
+      "quotadrip-bag5": {
         "description": "IV bag, 100% full",
         "default": {
-          "fontPath": "./media/kota.woff",
+          "fontPath": "./media/bags.woff",
           "fontCharacter": "\\E006"
         }
       }

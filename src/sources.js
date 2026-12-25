@@ -74,10 +74,13 @@ async function readCodex(now = Date.now()) {
 }
 
 // ---------- helpers for the two CLIs ----------
+const WIN = process.platform === 'win32';
+const USUAL_DIRS = [path.join(os.homedir(), '.local', 'bin'), ...(WIN ? [] : ['/opt/homebrew/bin', '/usr/local/bin'])];
+
 function findExecutable(name, configured, candidates) {
   if (configured) return fs.existsSync(configured) ? configured : null;
-  const file = process.platform === 'win32' ? `${name}.exe` : name;
-  const dirs = [...candidates, ...(process.env.PATH || '').split(path.delimiter).filter(Boolean)];
+  const file = WIN ? `${name}.exe` : name;
+  const dirs = [...candidates, ...USUAL_DIRS, ...(process.env.PATH || '').split(path.delimiter).filter(Boolean)];
   return dirs.map((d) => path.join(d, file)).find((p) => fs.existsSync(p)) || null;
 }
 
@@ -89,13 +92,31 @@ function run(file, args, cwd) {
   });
 }
 
-// If a CLI update ever turned these commands into real prompts, polling would burn quota.
+// If a CLI version treated these commands as real prompts, polling would burn quota.
 // The first sign of that stops the source until the IDE restarts.
 const blocked = new Set();
 
+// A tool that keeps failing (signed out, offline) is retried less and less often, up to 6 hours apart.
+const failures = new Map();
+const backoff = (count) => (count < 2 ? 0 : Math.min(6 * 3600000, 10 * 60000 * 2 ** (count - 1)));
+
+async function guarded(id, bin, configured, force, read) {
+  // Not installed is normal and stays hidden; a wrong path in settings is a mistake worth showing.
+  if (!bin) return { id, error: configured ? 'path' : 'missing' };
+  if (blocked.has(id)) return { id, error: 'blocked' };
+  const past = failures.get(id);
+  if (past && !force && Date.now() < past.at + backoff(past.count)) return past.result;
+  const result = await read().catch(() => ({ id, error: 'failed' }));
+  if (result.error === 'blocked') blocked.add(id);
+  if (result.error) failures.set(id, { at: Date.now(), count: (past ? past.count : 0) + 1, result });
+  else failures.delete(id);
+  return result;
+}
+
 // ---------- Claude Code: "/usage" refreshes a cache in .claude.json ----------
 function claudeUsedModel(stdout) {
-  const rows = JSON.parse(stdout);
+  let rows;
+  try { rows = JSON.parse(stdout); } catch { return true; } // unknown answer, assume the worst
   const result = (Array.isArray(rows) ? rows : [rows]).find((r) => r.type === 'result');
   return !result || result.num_turns > 0 || result.total_cost_usd > 0;
 }
@@ -110,27 +131,29 @@ function parseClaude(cache, now) {
     : { id: 'claude', error: 'empty' };
 }
 
-async function readClaude({ exe, cwd }) {
-  if (blocked.has('claude')) return { id: 'claude', error: 'blocked' };
-  const bin = findExecutable('claude', exe, [path.join(os.homedir(), '.local', 'bin')]);
-  if (!bin) return { id: 'claude', error: 'missing' };
-  let failed = false;
-  try {
-    const out = await run(bin, ['-p', '/usage', '--output-format', 'json', '--no-session-persistence',
-      '--strict-mcp-config', '--settings', '{"disableAllHooks":true}'], cwd);
-    if (claudeUsedModel(out)) { blocked.add('claude'); return { id: 'claude', error: 'blocked' }; }
-  } catch { failed = true; }
-  try {
+function readClaude({ claudePath, claudeDirs = [], cwd, force }) {
+  const npm = process.env.APPDATA ? [path.join(process.env.APPDATA, 'npm', 'node_modules', '@anthropic-ai', 'claude-code', 'bin')] : [];
+  const bin = findExecutable('claude', claudePath, []) || findExecutable('claude', '', [...npm, ...claudeDirs]);
+  return guarded('claude', claudePath && !fs.existsSync(claudePath) ? null : bin, claudePath, force, async () => {
+    let failed = false;
+    try {
+      const out = await run(bin, ['-p', '/usage', '--output-format', 'json', '--no-session-persistence',
+        '--strict-mcp-config', '--settings', '{"disableAllHooks":true}'], cwd);
+      if (claudeUsedModel(out)) return { id: 'claude', error: 'blocked' };
+    } catch { failed = true; }
     const file = path.join(process.env.CLAUDE_CONFIG_DIR || os.homedir(), '.claude.json');
     const cache = JSON.parse(await fs.promises.readFile(file, 'utf8')).cachedUsageUtilization;
     if (!cache) return { id: 'claude', error: failed ? 'failed' : 'empty' };
+    // Offline for a while is fine, the panel shows the age. Older leftovers say nothing useful.
+    if (Date.now() - cache.fetchedAtMs > 86400000) return { id: 'claude', error: failed ? 'failed' : 'empty' };
     return parseClaude(cache, Date.now());
-  } catch { return { id: 'claude', error: 'failed' }; }
+  });
 }
 
 // ---------- Antigravity: "agy usage --json" ----------
 function parseAgy(stdout, now) {
-  const data = JSON.parse(stdout);
+  let data;
+  try { data = JSON.parse(stdout); } catch { return { id: 'agy', error: 'blocked' }; }
   if (!data.command || data.command.name !== 'usage' || (data.usage && data.usage.total_tokens > 0)) return { id: 'agy', error: 'blocked' };
   const groups = (data.command.data.groups || []).map((g) => ({
     name: `Antigravity · ${g.name.replace(/ models$/i, '').replace(' and ', ' / ')}`,
@@ -141,25 +164,18 @@ function parseAgy(stdout, now) {
   return groups.length ? { id: 'agy', asOf: now, groups } : { id: 'agy', error: 'empty' };
 }
 
-async function readAgy({ exe, cwd }) {
-  if (blocked.has('agy')) return { id: 'agy', error: 'blocked' };
+function readAgy({ agyPath, cwd, force }) {
   const local = process.env.LOCALAPPDATA ? [path.join(process.env.LOCALAPPDATA, 'agy', 'bin')] : [];
-  const bin = findExecutable('agy', exe, [...local, path.join(os.homedir(), '.local', 'bin')]);
-  if (!bin) return { id: 'agy', error: 'missing' };
-  try {
-    const result = parseAgy(await run(bin, ['usage', '--json'], cwd), Date.now());
-    if (result.error === 'blocked') blocked.add('agy');
-    return result;
-  } catch { return { id: 'agy', error: 'failed' }; }
+  const bin = findExecutable('agy', agyPath, local);
+  return guarded('agy', bin, agyPath, force, async () => parseAgy(await run(bin, ['usage', '--json'], cwd), Date.now()));
 }
 
-async function readAll({ claudePath, agyPath, cwd }) {
-  const safe = (id, p) => p.catch(() => ({ id, error: 'failed' }));
-  return Promise.all([
-    safe('codex', readCodex()),
-    safe('claude', readClaude({ exe: claudePath, cwd })),
-    safe('agy', readAgy({ exe: agyPath, cwd })),
-  ]);
+// Tools listed in options.hide are not queried at all.
+async function readAll(options) {
+  const readers = { codex: () => readCodex(), claude: () => readClaude(options), agy: () => readAgy(options) };
+  const hide = options.hide || [];
+  return Promise.all(Object.keys(readers).filter((id) => !hide.includes(id))
+    .map((id) => Promise.resolve().then(readers[id]).catch(() => ({ id, error: 'failed' }))));
 }
 
-module.exports = { readAll, lastCodexRecord, parseCodex, parseClaude, parseAgy, claudeUsedModel, makeWindow };
+module.exports = { readAll, lastCodexRecord, parseCodex, parseClaude, parseAgy, claudeUsedModel, makeWindow, guarded, backoff };

@@ -34,12 +34,12 @@ test('agy: groups, order, missing reset, and the spending guard', () => {
 test('view: thresholds, pace, rounding and escaping', () => {
   assert.deepEqual([100, 51, 50, 20, 19, 0].map(v.state), ['good', 'good', 'warn', 'warn', 'crit', 'empty']);
   assert.equal(v.pace({ resetsAt: now + 150 * 60000, minutes: 300 }, now), 50);
-  const src = [{ id: 'agy', asOf: now, groups: [{ name: '<b>', windows: [s.makeWindow(300, 0.4, null, now)] }] }, { id: 'codex', error: 'missing' }];
+  const src = [{ id: 'agy', asOf: now, groups: [{ name: '<b>', windows: [s.makeWindow(300, 0.4, null, now)] }] }, { id: 'codex', error: 'failed' }];
   const html = v.body(src, 'tr', now);
   assert.ok(!html.includes('<b>') && html.includes('%1<'));
-  assert.deepEqual(src.map((x) => v.itemText(x, 'en')), ['$(kota-bag1) AGY 1%', '$(kota-bag0) Codex –']);
+  assert.deepEqual(src.map((x) => v.itemText(x, 'en')), ['$(quotadrip-bag1) AGY 1%', '$(quotadrip-bag0) Codex –']);
   const at = (r) => v.itemText({ id: 'codex', groups: [{ windows: [{ remaining: r }] }] }, 'tr');
-  assert.deepEqual([0, 38, 94, 100].map(at), ['$(kota-bag0) Codex %0', '$(kota-bag2) Codex %38', '$(kota-bag5) Codex %94', '$(kota-bag5) Codex %100']);
+  assert.deepEqual([0, 38, 94, 100].map(at), ['$(quotadrip-bag0) Codex %0', '$(quotadrip-bag2) Codex %38', '$(quotadrip-bag5) Codex %94', '$(quotadrip-bag5) Codex %100']);
   const tip = v.tooltip(src[0], 'tr', false, now);
   const svg = Buffer.from(tip.match(/base64,([^)]+)\)$/)[1], 'base64').toString();
   assert.ok(svg.startsWith('<svg') && !svg.includes('<b>') && !svg.includes('NaN'));
@@ -48,4 +48,25 @@ test('view: thresholds, pace, rounding and escaping', () => {
   assert.equal(size(v.tooltipSvg(two, 'tr', false, now)), size(svg));
   assert.ok(!v.tooltipSvg(two, 'tr', false, now).includes('NaN'));
   assert.ok(!v.tooltip(src[1], 'tr', false, now).includes('data:'));
+});
+test('people without some of the tools', async () => {
+  const one = { id: 'claude', asOf: now, groups: [{ name: 'Claude Code', windows: [s.makeWindow(300, 80, null, now)] }] };
+  const html = v.body([{ id: 'codex', error: 'missing' }, one, { id: 'agy', error: 'missing' }], 'en', now);
+  assert.ok(html.includes('Claude Code') && !html.includes('Codex') && !html.includes('Antigravity'));
+  assert.ok(v.body([{ id: 'codex', error: 'missing' }], 'en', now).includes('No supported tool'));
+  assert.deepEqual(await s.guarded('x', null, '', false), { id: 'x', error: 'missing' });
+  assert.equal((await s.guarded('x', null, 'C:/wrong', false)).error, 'path');
+});
+test('failing tools are retried less often, refresh always retries, prompts stop for good', async () => {
+  let calls = 0;
+  const fail = async () => { calls++; throw new Error(); };
+  for (let i = 0; i < 6; i++) await s.guarded('y', 'bin', '', false, fail);
+  assert.equal(calls, 2);
+  await s.guarded('y', 'bin', '', true, fail);
+  assert.equal(calls, 3);
+  assert.ok(s.backoff(50) === 6 * 3600000);
+  assert.equal(s.parseAgy('Sure, here is', now).error, 'blocked');
+  assert.equal(s.claudeUsedModel('Sure, here is'), true);
+  await s.guarded('z', 'bin', '', true, async () => ({ id: 'z', error: 'blocked' }));
+  assert.equal((await s.guarded('z', 'bin', '', true, async () => { throw new Error('must not run'); })).error, 'blocked');
 });

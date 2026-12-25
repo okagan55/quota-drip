@@ -1,4 +1,4 @@
-"""Builds media/kota.woff: the status bar bag at six fill levels. Needs: pip install fonttools"""
+"""Builds media/bags.woff: the status bar bag at six fill levels. Needs: pip install fonttools"""
 from pathlib import Path
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
@@ -58,8 +58,8 @@ fb.setupCharacterMap({0xE001 + i: n for i, n in enumerate(names)})
 fb.setupGlyf({".notdef": TTGlyphPen(None).glyph(), **{n: glyph(i) for i, n in enumerate(names)}})
 fb.setupHorizontalMetrics({n: (1000, 0) for n in [".notdef", *names]})
 fb.setupHorizontalHeader(ascent=960, descent=-40)
-fb.setupNameTable({"familyName": "kota", "styleName": "Regular"})
+fb.setupNameTable({"familyName": "quotadrip", "styleName": "Regular"})
 fb.setupOS2(sTypoAscender=960, sTypoDescender=-40, usWinAscent=960, usWinDescent=40)
 fb.setupPost()
 fb.font.flavor = "woff"
-fb.save(Path(__file__).parent.parent / "media" / "kota.woff")
+fb.save(Path(__file__).parent.parent / "media" / "bags.woff")

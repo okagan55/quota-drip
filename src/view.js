@@ -4,26 +4,28 @@ const TEXT = {
     short: '5 saat', week: 'Hafta', warn: 'Azalıyor', crit: 'Kritik', empty: 'Bitti',
     resets: (t) => `${t} sonra dolar`, unused: 'Sayaç başlamadı', assumed: 'Süresi doldu, yenilenmiş olmalı', assumedTip: '≈ doldu', ago: (t) => `${t} önce`,
     read: (t) => `${t} önce okundu`, now: 'şimdi okundu', d: 'g', h: 'sa', m: 'dk', loading: 'Kotalar okunuyor…',
+    none: 'Bu bilgisayarda desteklenen bir araç bulunamadı.', supported: 'Codex, Claude Code ve Antigravity (agy) desteklenir. Birini kurup giriş yapınca burada görünür.',
     pct: (n) => `%${n}`, left: 'kalan', arrow: 'Ok, eşit hızla harcasan olacağın seviye. Sıvı okun altındaysa hızlı gidiyorsun.',
     names: { codex: 'Codex', claude: 'Claude Code', agy: 'Antigravity' },
     errors: {
-      missing: 'Bu bilgisayarda bulunamadı. Kurup giriş yap ya da ayarlardan yolunu göster.',
-      empty: 'Henüz kota kaydı yok. Aracı bir kez kullan, sonra yenile.',
+      path: 'Ayarlarda verilen yolda bulunamadı. Yolu düzelt ya da boş bırak.',
+      empty: 'Kota bilgisi yok. Aracı bir kez kullanıp yenile. API anahtarıyla kullanımda kota olmaz.',
       failed: 'Okunamadı. Aracın girişinin açık olduğunu kontrol edip yenile.',
-      blocked: 'Durduruldu: komut kota harcamaya başladı. Eklentinin güncellenmesi gerekiyor.',
+      blocked: 'Kota harcamamak için sorgu durduruldu. Aracı ya da eklentiyi güncelle, sonra IDE\'yi yeniden başlat.',
     },
   },
   en: {
     short: '5 hours', week: 'Week', warn: 'Running low', crit: 'Critical', empty: 'Empty',
     resets: (t) => `refills in ${t}`, unused: 'Timer not started', assumed: 'Window ended, should be refilled', assumedTip: '≈ refilled', ago: (t) => `${t} ago`,
     read: (t) => `read ${t} ago`, now: 'read just now', d: 'd', h: 'h', m: 'm', loading: 'Reading quotas…',
+    none: 'No supported tool was found on this computer.', supported: 'Codex, Claude Code and Antigravity (agy) are supported. Install one and sign in, and it will appear here.',
     pct: (n) => `${n}%`, left: 'left', arrow: 'The arrow marks the level an even pace would leave. Liquid below it means you are spending fast.',
     names: { codex: 'Codex', claude: 'Claude Code', agy: 'Antigravity' },
     errors: {
-      missing: 'Not found on this computer. Install it and sign in, or set its path in settings.',
-      empty: 'No quota reading yet. Use the tool once, then refresh.',
+      path: 'Not found at the path given in settings. Fix the path or leave it empty.',
+      empty: 'No quota information. Use the tool once, then refresh. API key use has no quota.',
       failed: 'Could not be read. Check that the tool is signed in, then refresh.',
-      blocked: 'Stopped: the command started spending quota. The extension needs an update.',
+      blocked: 'Stopped querying so it does not spend quota. Update the tool or this extension, then restart the IDE.',
     },
   },
 };
@@ -81,15 +83,21 @@ function bag(w, now, t, id) {
 ${s === 'good' ? '' : `<div class="flag"><i></i>${esc(t[s])}</div>`}<div class="when">${esc(resetText(w, now, t))}</div></div></div>`;
 }
 
+// People rarely use all three tools; the ones not installed are left out everywhere.
+const visible = (sources) => sources.filter((s) => s.error !== 'missing');
+
 function body(sources, lang, now = Date.now()) {
   const t = TEXT[lang];
   if (!sources) return `<p class="note">${esc(t.loading)}</p>`;
+  const present = visible(sources);
+  if (!present.length) return `<p class="error">${esc(t.none)}</p><p class="error">${esc(t.supported)}</p>`;
   let n = 0;
-  const cards = sources.flatMap((s) => (s.error
+  const cards = present.flatMap((s) => (s.error
     ? [`<section><h2>${esc(t.names[s.id])}</h2><div class="rail"></div><p class="error">${esc(t.errors[s.error] || t.errors.failed)}</p></section>`]
     : s.groups.map((g) => `<section><h2>${esc(g.name)}<span>${esc(readText(s.asOf, now, t))}</span></h2><div class="rail"></div>
 <div class="doses">${g.windows.map((w) => bag(w, now, t, `b${n++}`)).join('')}</div></section>`)));
-  return `${cards.join('')}<p class="note">${esc(t.arrow)}</p>`;
+  const arrows = present.some((s) => !s.error);
+  return `${cards.join('')}${arrows ? `<p class="note">${esc(t.arrow)}</p>` : ''}`;
 }
 
 // One number per tool: the tighter window of its first group.
@@ -103,10 +111,10 @@ const SHORT = { codex: 'Codex', claude: 'Claude', agy: 'AGY' };
 // Status bar text: a small bag whose fill follows the quota, then name and number.
 function itemText(source, lang) {
   const h = headline(source);
-  if (h == null) return `$(kota-bag0) ${SHORT[source.id]} –`;
+  if (h == null) return `$(quotadrip-bag0) ${SHORT[source.id]} –`;
   // Only a truly empty quota gets the empty bag, only an almost full one the full bag.
   const level = h <= 0 ? 0 : Math.max(1, Math.min(5, Math.round(h / 20)));
-  return `$(kota-bag${level}) ${SHORT[source.id]} ${TEXT[lang].pct(shown(h))}`;
+  return `$(quotadrip-bag${level}) ${SHORT[source.id]} ${TEXT[lang].pct(shown(h))}`;
 }
 
 // Plain sentence for screen readers and as the image's alt text.
@@ -193,4 +201,4 @@ function page(content, nonce) {
 <script nonce="${nonce}">addEventListener('message',(e)=>{document.querySelector('main').innerHTML=e.data})</script></body></html>`;
 }
 
-module.exports = { body, page, itemText, describe, tooltip, tooltipSvg, headline, state, pace, duration, TEXT };
+module.exports = { visible, body, page, itemText, describe, tooltip, tooltipSvg, headline, state, pace, duration, TEXT };

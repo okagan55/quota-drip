@@ -12,7 +12,7 @@ function activate(context) {
   const cacheFile = path.join(dir, 'last.json'); // shared, so several windows do not each run the CLIs
   let sources = null, webview = null, busy = null;
 
-  const config = () => vscode.workspace.getConfiguration('kota');
+  const config = () => vscode.workspace.getConfiguration('quotaDrip');
   const interval = () => Math.max(2, Number(config().get('refreshMinutes')) || 10) * 60000;
   const lang = () => {
     const set = config().get('language');
@@ -22,9 +22,9 @@ function activate(context) {
 
   // One item per tool, side by side in this order; each opens the panel.
   const items = ['codex', 'claude', 'agy'].map((id, i) => {
-    const item = vscode.window.createStatusBarItem(`kota.${id}`, vscode.StatusBarAlignment.Right, 90 - i / 10);
-    item.name = `Kota: ${view.TEXT.tr.names[id]}`;
-    item.command = 'kota.panel.focus';
+    const item = vscode.window.createStatusBarItem(`quotaDrip.${id}`, vscode.StatusBarAlignment.Right, 90 - i / 10);
+    item.name = `Quota Drip: ${view.TEXT.en.names[id]}`;
+    item.command = 'quotaDrip.panel.focus';
     return { id, item };
   });
 
@@ -34,7 +34,8 @@ function activate(context) {
     const kind = vscode.window.activeColorTheme.kind;
     const light = kind === vscode.ColorThemeKind.Light || kind === vscode.ColorThemeKind.HighContrastLight;
     for (const { id, item } of items) {
-      const source = sources.find((s) => s.id === id);
+      const source = view.visible(sources).find((s) => s.id === id);
+      if (!source) { item.hide(); continue; }
       const left = view.headline(source);
       const state = left == null ? 'good' : view.state(left);
       item.text = view.itemText(source, lang());
@@ -56,7 +57,16 @@ function activate(context) {
           if (Date.now() - saved.at < interval() - 30000) { sources = saved.sources; return; }
         } catch { /* no usable cache */ }
       }
-      sources = await readAll({ claudePath: config().get('claudePath'), agyPath: config().get('agyPath'), cwd: dir });
+      // The Claude Code extension ships its own binary, for people without the separate CLI.
+      const claude = vscode.extensions.getExtension('anthropic.claude-code');
+      sources = await readAll({
+        claudePath: config().get('claudePath'),
+        claudeDirs: claude ? [path.join(claude.extensionPath, 'resources', 'native-binary')] : [],
+        agyPath: config().get('agyPath'),
+        hide: config().get('hide'),
+        cwd: dir,
+        force,
+      });
       await fs.promises.writeFile(cacheFile, JSON.stringify({ at: Date.now(), sources })).catch(() => {});
     })().finally(() => { busy = null; paint(); });
     return busy;
@@ -68,9 +78,9 @@ function activate(context) {
 
   context.subscriptions.push(...items.map((i) => i.item),
     vscode.window.onDidChangeActiveColorTheme(paint),
-    vscode.commands.registerCommand('kota.refresh', () =>
-      vscode.window.withProgress({ location: { viewId: 'kota.panel' } }, () => refresh(true))),
-    vscode.window.registerWebviewViewProvider('kota.panel', {
+    vscode.commands.registerCommand('quotaDrip.refresh', () =>
+      vscode.window.withProgress({ location: { viewId: 'quotaDrip.panel' } }, () => refresh(true))),
+    vscode.window.registerWebviewViewProvider('quotaDrip.panel', {
       resolveWebviewView(v) {
         webview = v;
         v.webview.options = { enableScripts: true, localResourceRoots: [] };
@@ -79,7 +89,7 @@ function activate(context) {
         v.onDidDispose(() => { webview = null; });
       },
     }),
-    vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration('kota')) { schedule(); paint(); } }),
+    vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration('quotaDrip')) { schedule(); refresh(true); } }),
     { dispose: () => { clearInterval(timer); clearInterval(clock); } });
 
   schedule();

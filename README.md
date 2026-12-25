@@ -1,39 +1,48 @@
-# Kota Göstergesi
+# Quota Drip
 
-Codex, Claude Code ve Antigravity kotalarını Antigravity IDE ya da VS Code içinde yan yana gösterir. Her kota bir serum torbasıdır: içindeki sıvı, kalan kotan.
+Your remaining Codex, Claude Code and Antigravity quotas inside Antigravity IDE or VS Code, drawn as IV bags. The liquid is what you have left.
 
-![Örnek panel](media/preview.png)
+![Sample panel](media/preview.png)
 
-*Görseldeki rakamlar örnektir. / Sample numbers.*
+*Sample numbers. The interface is in English or Turkish, following your system.*
 
-- **Alt çubuk:** her araç için kotayla birlikte boşalan küçük bir torba ve 5 saatlik ile haftalık kalandan düşük olanı. Üstüne gelince o aracın torbaları açılır, tıklayınca panel gelir. Antigravity'de Gemini grubu esas alınır, diğerleri panelde ve ipucunda görünür.
-- **Renk:** %50 üstü yeşil, %20-50 sarı, altı kırmızı.
-- **Ok:** kotayı eşit hızla harcasan şu an olacağın seviye. Sıvı okun altındaysa hızlı gidiyorsun.
+- **Status bar:** one small bag per tool that empties with the quota, and the tighter of its 5-hour and weekly limits. For Antigravity this is the Gemini group.
+- **Hover** for that tool's bags, **click** for the full panel.
+- **Colour:** green above 50%, amber from 20 to 50%, red below.
+- **Arrow:** the level an even pace would leave. Liquid below it means you are spending fast.
 
-## Kurulum
+## Only the tools you have
 
-1. Codex, Claude Code ve `agy` araçlarından kullandıklarını kur, giriş yap.
-2. `.vsix` dosyasını Releases sayfasından indir ya da `npm run package` ile üret.
-3. IDE'de komut paletinden **Extensions: Install from VSIX...** seç.
+You do not need all three. A tool that is not installed is left out, and it is picked up by itself once you install it. If you have none of them, the panel says so. Other assistants such as Copilot or Cursor are not supported.
 
-## Veri nereden geliyor
+To hide a tool you have but do not use, add it to `quotaDrip.hide`.
 
-| Araç | Kaynak |
+## Install
+
+1. Sign in to the tools you use.
+2. Download the `.vsix` file from [Releases](https://github.com/okagan55/quota-drip/releases), or build it with `npm run package`.
+3. In the IDE, run **Extensions: Install from VSIX...** from the command palette.
+
+## Where the numbers come from
+
+| Tool | Source |
 |---|---|
-| Codex | `~/.codex/sessions` içindeki son kota kaydı. Codex'i son kullandığın anı gösterir. |
-| Claude Code | `claude -p "/usage"`, ardından `~/.claude.json` içindeki kota önbelleği |
-| Antigravity | `agy usage --json` |
+| Codex | The last quota record in `~/.codex/sessions`, so it is as old as your last Codex use on this computer |
+| Claude Code | `claude -p "/usage"`, then the quota cache in `~/.claude.json` |
+| Antigravity | `agy usage --json` (needs the `agy` command line tool) |
 
-Eklentinin kendisi ağa bağlanmaz, token veya şifre dosyası açmaz. `claude` ve `agy` kendi oturumlarıyla sorgu yapar. Bu komutlar model çalıştırmaz. Bir güncelleme bunu değiştirirse eklenti ilk fark ettiğinde o aracı sorgulamayı bırakır.
+The extension makes no network requests of its own and opens no credential files. `claude` and `agy` query with their own sign-in, and these commands call no model. If a version ever answers differently, the extension stops querying that tool until the IDE restarts.
 
-Windows 11'de denendi. macOS ve Linux denenmedi. Bu dosya biçimleri resmi bir arayüz değildir, araçlar güncellenince bozulabilir. Destek sözü yoktur.
+Quotas exist only for subscription sign-ins. With an API key there is nothing to show.
 
-## English
+Tested on Windows 11 only. macOS and Linux are untested, and tools installed inside WSL are not found. These formats are not official interfaces and may break when a tool updates. No support is promised. Not affiliated with OpenAI, Anthropic or Google.
 
-Shows your remaining Codex, Claude Code and Antigravity quotas inside Antigravity IDE or VS Code, drawn as IV bags. The status bar shows a small bag per tool with the tighter of its 5-hour and weekly limits. Hover it for that tool's bags, click it for the panel. The arrow marks the level an even pace would leave.
+## Türkçe
 
-Install the tools you use and sign in, then run **Extensions: Install from VSIX...** with the file from Releases or from `npm run package`. The language follows your system and can be set with `kota.language`.
+Codex, Claude Code ve Antigravity kotalarını serum torbası olarak gösterir. Torbadaki sıvı kalan kotandır. Yalnız bilgisayarında kurulu olan araçlar görünür, üçünün de olması gerekmez.
 
-The extension makes no network requests of its own and opens no credential files. It reads Codex session logs, and runs `claude -p "/usage"` and `agy usage --json`, which call no model. If an update ever changes that, the extension stops querying that tool the first time it notices. Tested on Windows 11 only. These formats are not official interfaces and may break. No support is promised.
+**Kurulum:** Kullandığın araçlara giriş yap, Releases sayfasından `.vsix` dosyasını indir, IDE'de **Extensions: Install from VSIX...** ile kur. Kullanmadığın bir aracı gizlemek için `quotaDrip.hide` ayarına ekle.
+
+Eklenti şifre veya token dosyası açmaz, sorguları model çalıştırmaz. Yalnız Windows 11'de denendi, destek sözü yoktur.
 
 MIT
