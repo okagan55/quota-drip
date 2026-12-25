@@ -122,28 +122,36 @@ const LIQUID = { good: '#0f9d7e', warn: '#fbb315', crit: '#dc3c3d', empty: '#dc3
 function tooltipSvg(source, lang, light, now = Date.now()) {
   const t = TEXT[lang];
   const ink = light ? '#3b3b3b' : '#d4d4d4', dim = light ? '#616161' : '#9d9d9d';
-  const CELL = 134, ROW = 116;
-  const width = CELL * Math.max(...source.groups.map((g) => g.windows.length)) + 4;
-  const height = ROW * source.groups.length - 6;
+  const width = 272, height = 110; // the same window for every tool
   const old = now - source.asOf > 30 * 60000 ? t.ago(duration(now - source.asOf, t)) : '';
+  const many = source.groups.length > 1;
+  const when = (w) => (w.assumed ? t.assumedTip : w.resetsAt ? `\u21bb ${duration(w.resetsAt - now, t)}` : '');
+  const color = (w) => `style="--l:${LIQUID[state(w.remaining)]}"`;
+  const num = (w) => esc(t.pct(shown(w.remaining)));
   let n = 0;
-  const rows = source.groups.map((g, r) => {
-    const cells = g.windows.map((w, c) => {
-      const s = state(w.remaining);
-      const when = w.assumed ? t.assumedTip : w.resetsAt ? `\u21bb ${duration(w.resetsAt - now, t)}` : '';
-      return `<g transform="translate(${c * CELL} 25)" style="--l:${LIQUID[s]}"><g transform="scale(.82)">${art(w, now, `t${n++}`)}</g>
-<text x="57" y="22" class="dim">${esc(t[w.kind])}</text><text x="56" y="46" class="num">${esc(t.pct(shown(w.remaining)))}</text>
-<text x="57" y="63" class="dim">${esc(when)}</text></g>`;
-    }).join('');
-    return `<g transform="translate(2 ${r * ROW})"><text y="13" class="name">${esc(g.name)}</text>
-${r === 0 && old ? `<text x="${width - 6}" y="13" text-anchor="end" class="dim">${esc(old)}</text>` : ''}
-<rect y="22" width="${width - 6}" height="2.5" rx="1.2" fill="${ink}" opacity=".32"/>${cells}</g>`;
-  }).join('');
+  let rows;
+  if (many) {
+    // Several groups share the window: one thin line each, columns named once in the header.
+    const step = 84 / source.groups.length, k = Math.min(0.4, (step - 2) / 98);
+    const x = (w) => (w.kind === 'week' ? 178 : 82);
+    const kinds = [...new Map(source.groups.flatMap((g) => g.windows).map((w) => [w.kind, w])).values()];
+    rows = kinds.map((w) => `<text x="${x(w) + 30}" y="13" class="dim">${esc(t[w.kind])}</text>`).join('')
+      + source.groups.map((g, r) => `<g transform="translate(0 ${26 + r * step})"><text y="${step / 2 + 2}" class="row">${esc(g.name.split(' · ').pop())}</text>${g.windows
+        .map((w) => `<g transform="translate(${x(w)} 0)" ${color(w)}><g transform="scale(${k})">${art(w, now, `t${n++}`)}</g>
+<text x="30" y="${step / 2 - 2}" class="small">${num(w)}</text><text x="30" y="${step / 2 + 11}" class="tiny">${esc(when(w))}</text></g>`).join('')}</g>`).join('');
+  } else {
+    rows = source.groups[0].windows.map((w, c) => `<g transform="translate(${c * 134} 25)" ${color(w)}><g transform="scale(.82)">${art(w, now, `t${n++}`)}</g>
+<text x="57" y="22" class="dim">${esc(t[w.kind])}</text><text x="56" y="46" class="num">${num(w)}</text>
+<text x="57" y="63" class="dim">${esc(when(w))}</text></g>`).join('');
+  }
+  const head = `<text y="13" class="name">${esc(many ? t.names[source.id] : source.groups[0].name)}</text>
+${old && !many ? `<text x="${width - 6}" y="13" text-anchor="end" class="dim">${esc(old)}</text>` : ''}
+<rect y="22" width="${width - 6}" height="2.5" rx="1.2" fill="${ink}" opacity=".32"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><style>
-text{font-family:"Segoe UI",system-ui,-apple-system,sans-serif;fill:${ink}}.name{font-size:13px;font-weight:600}.num{font-size:23px;font-weight:600}.dim{font-size:11px;fill:${dim}}
+text{font-family:"Segoe UI",system-ui,-apple-system,sans-serif;fill:${ink}}.name{font-size:13px;font-weight:600}.num{font-size:23px;font-weight:600}.small{font-size:15px;font-weight:600}.row{font-size:11.5px}.dim{font-size:11px;fill:${dim}}.tiny{font-size:10px;fill:${dim}}
 .hook,.tab,.outline,.port{fill:none;stroke:${ink};stroke-opacity:.55;stroke-width:1.7;stroke-linejoin:round}
 .glass{fill:var(--l);opacity:.13}.liquid,.drop{fill:var(--l)}.mark{stroke:${ink};stroke-opacity:.5}.pace{fill:${ink}}
-</style>${rows}</svg>`;
+</style><g transform="translate(2 0)">${head}${rows}</g></svg>`;
 }
 
 function tooltip(source, lang, light, now = Date.now()) {

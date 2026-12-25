@@ -43,5 +43,9 @@ test('view: thresholds, pace, rounding and escaping', () => {
   const tip = v.tooltip(src[0], 'tr', false, now);
   const svg = Buffer.from(tip.match(/base64,([^)]+)\)$/)[1], 'base64').toString();
   assert.ok(svg.startsWith('<svg') && !svg.includes('<b>') && !svg.includes('NaN'));
+  const two = { ...src[0], groups: [src[0].groups[0], { name: 'x · B', windows: [s.makeWindow(10080, 40, now + 9e6, now)] }] };
+  const size = (x) => x.match(/width="\d+" height="\d+"/)[0];
+  assert.equal(size(v.tooltipSvg(two, 'tr', false, now)), size(svg));
+  assert.ok(!v.tooltipSvg(two, 'tr', false, now).includes('NaN'));
   assert.ok(!v.tooltip(src[1], 'tr', false, now).includes('data:'));
 });
