@@ -1,0 +1,144 @@
+'use strict';
+const TEXT = {
+  tr: {
+    short: '5 saat', week: 'Hafta', warn: 'Azalıyor', crit: 'Kritik', empty: 'Bitti',
+    resets: (t) => `${t} sonra dolar`, unused: 'Sayaç başlamadı', assumed: 'Süresi doldu, yenilenmiş olmalı',
+    read: (t) => `${t} önce okundu`, now: 'şimdi okundu', d: 'g', h: 'sa', m: 'dk', loading: 'Kotalar okunuyor…',
+    pct: (n) => `%${n}`, left: 'kalan', arrow: 'Ok, eşit hızla harcasan olacağın seviye. Sıvı okun altındaysa hızlı gidiyorsun.',
+    names: { codex: 'Codex', claude: 'Claude Code', agy: 'Antigravity' },
+    errors: {
+      missing: 'Bu bilgisayarda bulunamadı. Kurup giriş yap ya da ayarlardan yolunu göster.',
+      empty: 'Henüz kota kaydı yok. Aracı bir kez kullan, sonra yenile.',
+      failed: 'Okunamadı. Aracın girişinin açık olduğunu kontrol edip yenile.',
+      blocked: 'Durduruldu: komut kota harcamaya başladı. Eklentinin güncellenmesi gerekiyor.',
+    },
+  },
+  en: {
+    short: '5 hours', week: 'Week', warn: 'Running low', crit: 'Critical', empty: 'Empty',
+    resets: (t) => `refills in ${t}`, unused: 'Timer not started', assumed: 'Window ended, should be refilled',
+    read: (t) => `read ${t} ago`, now: 'read just now', d: 'd', h: 'h', m: 'm', loading: 'Reading quotas…',
+    pct: (n) => `${n}%`, left: 'left', arrow: 'The arrow marks the level an even pace would leave. Liquid below it means you are spending fast.',
+    names: { codex: 'Codex', claude: 'Claude Code', agy: 'Antigravity' },
+    errors: {
+      missing: 'Not found on this computer. Install it and sign in, or set its path in settings.',
+      empty: 'No quota reading yet. Use the tool once, then refresh.',
+      failed: 'Could not be read. Check that the tool is signed in, then refresh.',
+      blocked: 'Stopped: the command started spending quota. The extension needs an update.',
+    },
+  },
+};
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const state = (r) => (r <= 0 ? 'empty' : r < 20 ? 'crit' : r <= 50 ? 'warn' : 'good');
+// Never round a nearly empty bag to 0 or a used one to 100.
+const shown = (r) => (r > 0 && r < 1 ? 1 : r > 99 && r < 100 ? 99 : Math.round(r));
+
+function duration(ms, t) {
+  const min = Math.max(1, Math.round(ms / 60000));
+  const d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), m = min % 60;
+  if (d) return h ? `${d} ${t.d} ${h} ${t.h}` : `${d} ${t.d}`;
+  if (h) return m ? `${h} ${t.h} ${m} ${t.m}` : `${h} ${t.h}`;
+  return `${m} ${t.m}`;
+}
+
+// Share of the window still ahead, i.e. the level an even pace would leave.
+function pace(w, now) {
+  if (!w.resetsAt) return null;
+  const p = ((w.resetsAt - now) / (w.minutes * 60000)) * 100;
+  return p > 0 && p <= 100 ? p : null;
+}
+
+const resetText = (w, now, t) => (w.assumed ? t.assumed : w.resetsAt ? t.resets(duration(w.resetsAt - now, t)) : t.unused);
+const readText = (asOf, now, t) => (now - asOf < 60000 ? t.now : t.read(duration(now - asOf, t)));
+
+const TOP = 17, BOTTOM = 75; // liquid range inside the bag drawing
+const BAG = 'M13 9 H47 Q53 9 53 15 V62 Q53 70 45 73 L37 76 H23 L15 73 Q7 70 7 62 V15 Q7 9 13 9 Z';
+
+function bag(w, now, t, id) {
+  const s = state(w.remaining);
+  const y = BOTTOM - (BOTTOM - TOP) * (w.remaining / 100);
+  const p = pace(w, now);
+  const py = p == null ? 0 : BOTTOM - (BOTTOM - TOP) * (p / 100);
+  const marks = [25, 50, 75].map((v) => {
+    const my = BOTTOM - (BOTTOM - TOP) * (v / 100);
+    return `<path class="mark" d="M53 ${my} h${v === 50 ? -10 : -6}"/>`;
+  }).join('');
+  const label = `${t[w.kind]}: ${t.pct(shown(w.remaining))} ${t.left}, ${resetText(w, now, t)}`;
+  return `<div class="dose ${s}" title="${esc(label)}">
+<svg viewBox="0 0 60 98" role="img" aria-label="${esc(label)}">
+<clipPath id="${id}"><path d="${BAG}"/></clipPath>
+<path class="hook" d="M30 0 V4"/><path class="tab" d="M24 9 V6 Q24 3.5 27 3.5 H33 Q36 3.5 36 6 V9"/>
+<g clip-path="url(#${id})"><rect class="glass" width="60" height="80"/>
+${w.remaining > 0 ? `<path class="liquid" d="M0 ${y} q7.5 -2.4 15 0 t15 0 t15 0 t15 0 V80 H0 Z"/>` : ''}${marks}</g>
+<path class="outline" d="${BAG}"/><path class="port" d="M27 76 V83 H33 V76"/>
+${w.remaining > 0 ? '<path class="drop" d="M30 86 Q34 91.5 30 94 Q26 91.5 30 86 Z"/>' : ''}
+${p == null ? '' : `<path class="pace" d="M1 ${py - 3.6} L8 ${py} L1 ${py + 3.6} Z"/>`}
+</svg>
+<div class="read"><div class="kind">${esc(t[w.kind])}</div><div class="num">${esc(t.pct(shown(w.remaining)))}</div>
+${s === 'good' ? '' : `<div class="flag"><i></i>${esc(t[s])}</div>`}<div class="when">${esc(resetText(w, now, t))}</div></div></div>`;
+}
+
+function body(sources, lang, now = Date.now()) {
+  const t = TEXT[lang];
+  if (!sources) return `<p class="note">${esc(t.loading)}</p>`;
+  let n = 0;
+  const cards = sources.flatMap((s) => (s.error
+    ? [`<section><h2>${esc(t.names[s.id])}</h2><div class="rail"></div><p class="error">${esc(t.errors[s.error] || t.errors.failed)}</p></section>`]
+    : s.groups.map((g) => `<section><h2>${esc(g.name)}<span>${esc(readText(s.asOf, now, t))}</span></h2><div class="rail"></div>
+<div class="doses">${g.windows.map((w) => bag(w, now, t, `b${n++}`)).join('')}</div></section>`)));
+  return `${cards.join('')}<p class="note">${esc(t.arrow)}</p>`;
+}
+
+// One number per tool: the tighter window of its first group.
+function headline(source) {
+  if (source.error) return null;
+  return Math.min(...source.groups[0].windows.map((w) => w.remaining));
+}
+
+function statusText(sources, lang) {
+  const t = TEXT[lang];
+  const short = { codex: 'Codex', claude: 'Claude', agy: 'AGY' };
+  return sources.map((s) => { const h = headline(s); return `${short[s.id]} ${h == null ? '–' : t.pct(shown(h))}`; }).join('  ');
+}
+
+function tooltip(sources, lang, now = Date.now()) {
+  const t = TEXT[lang];
+  return sources.map((s) => (s.error ? `**${t.names[s.id]}**  \n${t.errors[s.error] || t.errors.failed}`
+    : s.groups.map((g) => `**${g.name}** · ${readText(s.asOf, now, t)}  \n${g.windows
+      .map((w) => `${t[w.kind]}: **${t.pct(shown(w.remaining))}** ${t.left}, ${resetText(w, now, t)}`).join('  \n')}`).join('\n\n'))).join('\n\n');
+}
+
+const CSS = `
+:root{--good:#0f9d7e;--warn:#fbb315;--crit:#dc3c3d;--ink:var(--vscode-foreground,#1f1f1f);--dim:var(--vscode-descriptionForeground,#616161)}
+body{margin:0;padding:14px 16px 20px;color:var(--ink);font:13px/1.4 var(--vscode-font-family,"Segoe UI",sans-serif)}
+section{margin:0 0 22px}
+h2{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 10px;margin:0 0 7px;font-size:13px;font-weight:600}
+h2 span{font-weight:400;font-size:11px;color:var(--dim)}
+.rail{height:3px;border-radius:2px;background:var(--ink);opacity:.32}
+.doses{display:grid;grid-template-columns:repeat(auto-fit,minmax(126px,1fr));gap:4px 10px}
+.dose{display:flex;gap:9px;align-items:flex-start;min-width:0;--liq:var(--good)}
+.dose.warn{--liq:var(--warn)}.dose.crit,.dose.empty{--liq:var(--crit)}
+svg{flex:none;width:58px;height:95px;overflow:visible}
+.hook,.tab,.outline,.port{fill:none;stroke:var(--ink);stroke-opacity:.55;stroke-width:1.6;stroke-linejoin:round}
+.hook{stroke-width:2}
+.glass{fill:var(--liq);opacity:.13}.liquid{fill:var(--liq)}.drop{fill:var(--liq)}
+.mark{stroke:var(--ink);stroke-opacity:.5;stroke-width:1}
+.pace{fill:var(--ink)}
+.read{padding-top:13px;min-width:0}
+.kind,.when{font-size:11px;color:var(--dim)}
+.num{font-size:25px;line-height:1.15;font-weight:600;letter-spacing:-.02em}
+.flag{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:600}
+.flag i{width:7px;height:7px;border-radius:50% 50% 50% 0;transform:rotate(135deg);background:var(--liq)}
+.error{margin:9px 0 0;color:var(--dim)}
+.note{margin:0;font-size:11px;color:var(--dim)}
+body.vscode-high-contrast .glass{opacity:0}
+`;
+
+function page(content, nonce) {
+  return `<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'">
+<style nonce="${nonce}">${CSS}</style></head><body><main>${content}</main>
+<script nonce="${nonce}">addEventListener('message',(e)=>{document.querySelector('main').innerHTML=e.data})</script></body></html>`;
+}
+
+module.exports = { body, page, statusText, tooltip, headline, state, pace, duration, TEXT };

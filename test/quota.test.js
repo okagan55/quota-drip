@@ -1,0 +1,41 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const s = require('../src/sources');
+const v = require('../src/view');
+const now = Date.parse('2026-01-10T12:00:00Z');
+const sec = now / 1000;
+const row = (id, used, reset) => JSON.stringify({ timestamp: '2026-01-10T11:00:00Z', payload: { rate_limits: { limit_id: id, primary: { used_percent: used, window_minutes: 300, resets_at: reset }, secondary: { used_percent: 62, window_minutes: 10080, resets_at: sec + 86400 } } } });
+
+test('codex: newest codex record wins, cut lines and other limits are skipped', () => {
+  const rec = s.lastCodexRecord(['ut":1,"rate_limits":{"x', row('codex', 10, sec + 60), row('codex', 30, sec + 60), row('other', 99, sec + 60), ''].join('\n'));
+  const w = s.parseCodex(rec, now).groups[0].windows;
+  assert.deepEqual(w.map((x) => [x.kind, x.remaining, x.assumed]), [['short', 70, false], ['week', 38, false]]);
+});
+test('a window whose reset has passed is full and marked as inferred', () => {
+  const w = s.makeWindow(300, 5, now - 1, now);
+  assert.deepEqual([w.remaining, w.assumed, w.resetsAt], [100, true, null]);
+});
+test('claude: cache is read, and a run that used the model is detected', () => {
+  const r = s.parseClaude({ fetchedAtMs: now, utilization: { five_hour: { utilization: 22, resets_at: '2026-01-10T14:00:00Z' }, seven_day: null } }, now);
+  assert.equal(r.groups[0].windows.length, 1);
+  assert.equal(r.groups[0].windows[0].remaining, 78);
+  assert.equal(s.parseClaude({ utilization: {} }, now).error, 'empty');
+  assert.equal(s.claudeUsedModel('[{"type":"result","num_turns":0,"total_cost_usd":0}]'), false);
+  assert.equal(s.claudeUsedModel('[{"type":"result","num_turns":1,"total_cost_usd":0.1}]'), true);
+});
+test('agy: groups, order, missing reset, and the spending guard', () => {
+  const make = (tokens, name) => JSON.stringify({ usage: { total_tokens: tokens }, command: { name, data: { groups: [{ name: 'Gemini Models', buckets: [{ window: 'weekly', remaining_fraction: 0.5 }, { window: '5h', remaining_fraction: 1, reset_time: '2026-01-10T13:00:00Z' }] }] } } });
+  const r = s.parseAgy(make(0, 'usage'), now);
+  assert.deepEqual(r.groups[0].windows.map((w) => [w.kind, w.remaining]), [['short', 100], ['week', 50]]);
+  assert.equal(s.parseAgy(make(9, 'usage'), now).error, 'blocked');
+  assert.equal(s.parseAgy('{"response":"hi"}', now).error, 'blocked');
+});
+test('view: thresholds, pace, rounding and escaping', () => {
+  assert.deepEqual([100, 51, 50, 20, 19, 0].map(v.state), ['good', 'good', 'warn', 'warn', 'crit', 'empty']);
+  assert.equal(v.pace({ resetsAt: now + 150 * 60000, minutes: 300 }, now), 50);
+  const src = [{ id: 'agy', asOf: now, groups: [{ name: '<b>', windows: [s.makeWindow(300, 0.4, null, now)] }] }, { id: 'codex', error: 'missing' }];
+  const html = v.body(src, 'tr', now);
+  assert.ok(!html.includes('<b>') && html.includes('%1<'));
+  assert.equal(v.statusText(src, 'en'), 'AGY 1%  Codex –');
+});
