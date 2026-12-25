@@ -2,41 +2,149 @@
   "name": "kota-gostergesi",
   "displayName": "Kota Göstergesi",
   "description": "Codex, Claude Code and Antigravity quotas side by side, drawn as IV bags. Codex, Claude Code ve Antigravity kotaları tek yerde.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "okagan55",
   "license": "MIT",
-  "repository": { "type": "git", "url": "https://github.com/okagan55/kota-gostergesi.git" },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/okagan55/kota-gostergesi.git"
+  },
   "icon": "media/icon.png",
-  "engines": { "vscode": "^1.94.0" },
-  "categories": ["Other"],
-  "keywords": ["codex", "claude", "antigravity", "quota", "kota"],
+  "engines": {
+    "vscode": "^1.94.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "codex",
+    "claude",
+    "antigravity",
+    "quota",
+    "kota"
+  ],
   "main": "./extension.js",
-  "extensionKind": ["ui"],
-  "activationEvents": ["onStartupFinished"],
+  "extensionKind": [
+    "ui"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "scripts": {
     "test": "node --test",
     "package": "npx --yes @vscode/vsce package"
   },
   "contributes": {
     "viewsContainers": {
-      "activitybar": [{ "id": "kota", "title": "Kota", "icon": "media/bag.svg" }]
+      "activitybar": [
+        {
+          "id": "kota",
+          "title": "Kota",
+          "icon": "media/bag.svg"
+        }
+      ]
     },
     "views": {
-      "kota": [{ "id": "kota.panel", "name": "Kota", "type": "webview", "icon": "media/bag.svg" }]
+      "kota": [
+        {
+          "id": "kota.panel",
+          "name": "Kota",
+          "type": "webview",
+          "icon": "media/bag.svg"
+        }
+      ]
     },
     "commands": [
-      { "command": "kota.refresh", "title": "Kota: Yenile / Refresh", "icon": "$(refresh)" }
+      {
+        "command": "kota.refresh",
+        "title": "Kota: Yenile / Refresh",
+        "icon": "$(refresh)"
+      }
     ],
     "menus": {
-      "view/title": [{ "command": "kota.refresh", "when": "view == kota.panel", "group": "navigation" }]
+      "view/title": [
+        {
+          "command": "kota.refresh",
+          "when": "view == kota.panel",
+          "group": "navigation"
+        }
+      ]
     },
     "configuration": {
       "title": "Kota Göstergesi",
       "properties": {
-        "kota.refreshMinutes": { "type": "number", "default": 10, "minimum": 2, "description": "Yenileme aralığı (dakika) / Refresh interval in minutes" },
-        "kota.language": { "type": "string", "enum": ["auto", "tr", "en"], "default": "auto", "description": "Dil / Language" },
-        "kota.claudePath": { "type": "string", "default": "", "scope": "machine", "description": "claude yolu, boşsa otomatik bulunur / Path to claude, empty to auto-detect" },
-        "kota.agyPath": { "type": "string", "default": "", "scope": "machine", "description": "agy yolu, boşsa otomatik bulunur / Path to agy, empty to auto-detect" }
+        "kota.refreshMinutes": {
+          "type": "number",
+          "default": 10,
+          "minimum": 2,
+          "description": "Yenileme aralığı (dakika) / Refresh interval in minutes"
+        },
+        "kota.language": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "tr",
+            "en"
+          ],
+          "default": "auto",
+          "description": "Dil / Language"
+        },
+        "kota.claudePath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "claude yolu, boşsa otomatik bulunur / Path to claude, empty to auto-detect"
+        },
+        "kota.agyPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "agy yolu, boşsa otomatik bulunur / Path to agy, empty to auto-detect"
+        }
+      }
+    },
+    "icons": {
+      "kota-bag0": {
+        "description": "IV bag, 0% full",
+        "default": {
+          "fontPath": "./media/kota.woff",
+          "fontCharacter": "\\E001"
+        }
+      },
+      "kota-bag1": {
+        "description": "IV bag, 20% full",
+        "default": {
+          "fontPath": "./media/kota.woff",
+          "fontCharacter": "\\E002"
+        }
+      },
+      "kota-bag2": {
+        "description": "IV bag, 40% full",
+        "default": {
+          "fontPath": "./media/kota.woff",
+          "fontCharacter": "\\E003"
+        }
+      },
+      "kota-bag3": {
+        "description": "IV bag, 60% full",
+        "default": {
+          "fontPath": "./media/kota.woff",
+          "fontCharacter": "\\E004"
+        }
+      },
+      "kota-bag4": {
+        "description": "IV bag, 80% full",
+        "default": {
+          "fontPath": "./media/kota.woff",
+          "fontCharacter": "\\E005"
+        }
+      },
+      "kota-bag5": {
+        "description": "IV bag, 100% full",
+        "default": {
+          "fontPath": "./media/kota.woff",
+          "fontCharacter": "\\E006"
+        }
       }
     }
   }

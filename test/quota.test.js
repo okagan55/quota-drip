@@ -37,5 +37,11 @@ test('view: thresholds, pace, rounding and escaping', () => {
   const src = [{ id: 'agy', asOf: now, groups: [{ name: '<b>', windows: [s.makeWindow(300, 0.4, null, now)] }] }, { id: 'codex', error: 'missing' }];
   const html = v.body(src, 'tr', now);
   assert.ok(!html.includes('<b>') && html.includes('%1<'));
-  assert.equal(v.statusText(src, 'en'), 'AGY 1%  Codex –');
+  assert.deepEqual(src.map((x) => v.itemText(x, 'en')), ['$(kota-bag1) AGY 1%', '$(kota-bag0) Codex –']);
+  const at = (r) => v.itemText({ id: 'codex', groups: [{ windows: [{ remaining: r }] }] }, 'tr');
+  assert.deepEqual([0, 38, 94, 100].map(at), ['$(kota-bag0) Codex %0', '$(kota-bag2) Codex %38', '$(kota-bag5) Codex %94', '$(kota-bag5) Codex %100']);
+  const tip = v.tooltip(src[0], 'tr', false, now);
+  const svg = Buffer.from(tip.match(/base64,([^)]+)\)$/)[1], 'base64').toString();
+  assert.ok(svg.startsWith('<svg') && !svg.includes('<b>') && !svg.includes('NaN'));
+  assert.ok(!v.tooltip(src[1], 'tr', false, now).includes('data:'));
 });

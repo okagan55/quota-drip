@@ -20,20 +20,31 @@ function activate(context) {
     return [vscode.env.language, Intl.DateTimeFormat().resolvedOptions().locale].some((l) => /^tr\b/i.test(l)) ? 'tr' : 'en';
   };
 
-  const item = vscode.window.createStatusBarItem('kota.status', vscode.StatusBarAlignment.Right, 90);
-  item.name = 'Kota Göstergesi';
-  item.command = 'kota.panel.focus';
-  item.text = '$(beaker) …';
-  item.show();
+  // One item per tool, side by side in this order; each opens the panel.
+  const items = ['codex', 'claude', 'agy'].map((id, i) => {
+    const item = vscode.window.createStatusBarItem(`kota.${id}`, vscode.StatusBarAlignment.Right, 90 - i / 10);
+    item.name = `Kota: ${view.TEXT.tr.names[id]}`;
+    item.command = 'kota.panel.focus';
+    return { id, item };
+  });
 
   function paint() {
     if (webview && webview.visible) webview.webview.postMessage(view.body(sources, lang()));
     if (!sources) return;
-    item.text = `$(beaker) ${view.statusText(sources, lang())}`;
-    item.tooltip = new vscode.MarkdownString(view.tooltip(sources, lang()));
-    const lowest = Math.min(100, ...sources.map(view.headline).filter((h) => h != null));
-    item.backgroundColor = lowest < 20
-      ? new vscode.ThemeColor(lowest <= 0 ? 'statusBarItem.errorBackground' : 'statusBarItem.warningBackground') : undefined;
+    const kind = vscode.window.activeColorTheme.kind;
+    const light = kind === vscode.ColorThemeKind.Light || kind === vscode.ColorThemeKind.HighContrastLight;
+    for (const { id, item } of items) {
+      const source = sources.find((s) => s.id === id);
+      const left = view.headline(source);
+      const state = left == null ? 'good' : view.state(left);
+      item.text = view.itemText(source, lang());
+      item.tooltip = new vscode.MarkdownString(view.tooltip(source, lang(), light));
+      item.accessibilityInformation = { label: view.describe(source, lang()) };
+      item.color = state === 'warn' ? new vscode.ThemeColor('editorWarning.foreground') : undefined;
+      item.backgroundColor = state === 'crit' || state === 'empty'
+        ? new vscode.ThemeColor(state === 'empty' ? 'statusBarItem.errorBackground' : 'statusBarItem.warningBackground') : undefined;
+      item.show();
+    }
   }
 
   function refresh(force) {
@@ -55,7 +66,8 @@ function activate(context) {
   const schedule = () => { clearInterval(timer); timer = setInterval(() => refresh(false), interval()); };
   const clock = setInterval(paint, 60000); // countdowns only, reads nothing
 
-  context.subscriptions.push(item,
+  context.subscriptions.push(...items.map((i) => i.item),
+    vscode.window.onDidChangeActiveColorTheme(paint),
     vscode.commands.registerCommand('kota.refresh', () =>
       vscode.window.withProgress({ location: { viewId: 'kota.panel' } }, () => refresh(true))),
     vscode.window.registerWebviewViewProvider('kota.panel', {

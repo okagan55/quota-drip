@@ -6,7 +6,7 @@ Codex, Claude Code ve Antigravity kotalarını Antigravity IDE ya da VS Code iç
 
 *Görseldeki rakamlar örnektir. / Sample numbers.*
 
-- **Alt çubuk:** her araç için 5 saatlik ve haftalık kalandan düşük olanı. Antigravity'de Gemini grubu esas alınır, diğerleri panelde ve ipucunda görünür.
+- **Alt çubuk:** her araç için kotayla birlikte boşalan küçük bir torba ve 5 saatlik ile haftalık kalandan düşük olanı. Üstüne gelince o aracın torbaları açılır, tıklayınca panel gelir. Antigravity'de Gemini grubu esas alınır, diğerleri panelde ve ipucunda görünür.
 - **Renk:** %50 üstü yeşil, %20-50 sarı, altı kırmızı.
 - **Ok:** kotayı eşit hızla harcasan şu an olacağın seviye. Sıvı okun altındaysa hızlı gidiyorsun.
 
@@ -30,7 +30,7 @@ Windows 11'de denendi. macOS ve Linux denenmedi. Bu dosya biçimleri resmi bir a
 
 ## English
 
-Shows your remaining Codex, Claude Code and Antigravity quotas inside Antigravity IDE or VS Code, drawn as IV bags. The status bar shows the tighter of the 5-hour and weekly limits per tool. The arrow marks the level an even pace would leave.
+Shows your remaining Codex, Claude Code and Antigravity quotas inside Antigravity IDE or VS Code, drawn as IV bags. The status bar shows a small bag per tool with the tighter of its 5-hour and weekly limits. Hover it for that tool's bags, click it for the panel. The arrow marks the level an even pace would leave.
 
 Install the tools you use and sign in, then run **Extensions: Install from VSIX...** with the file from Releases or from `npm run package`. The language follows your system and can be set with `kota.language`.
 
