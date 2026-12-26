@@ -2,14 +2,18 @@
 
 Your remaining Codex, Claude Code and Antigravity quotas inside Antigravity IDE or VS Code, drawn as IV bags. The liquid is what you have left.
 
-![Sample panel](media/preview.png)
+![The status bar items and the window that opens when you hover each one](media/hover.png)
 
-*Sample numbers. The interface is in English or Turkish, following your system.*
+*Three small bags in the status bar; hover one to see its limits. Sample numbers. The interface is in English or Turkish, following your system.*
 
 - **Status bar:** one small bag per tool that empties with the quota, and the tighter of its 5-hour and weekly limits. For Antigravity this is the Gemini group.
 - **Hover** for that tool's bags, **click** for the full panel.
 - **Colour:** green above 50%, amber from 20 to 50%, red below.
 - **Arrow:** the level an even pace would leave. Liquid below it means you are spending fast.
+
+Clicking an item opens the full panel:
+
+<img src="media/preview.png" alt="Sample panel" width="420">
 
 ## Only the tools you have
 
